@@ -23,7 +23,7 @@ import { collectRoutes } from './routes.mjs';
 import { alternatesFor, robotsTxt, sitemapXml } from './seo.mjs';
 import { PATHS, href, loadSite, localePath } from './site.mjs';
 import { layout } from './templates/layout.mjs';
-import { TOOLS, toolRoute } from './tools.mjs';
+import { TOOLS, WASM_WORKER, toolRoute } from './tools.mjs';
 import { UPDATED as SUFFIXES_UPDATED } from '../client/public-suffix.mjs';
 import { notFoundPage } from './templates/not-found.mjs';
 
@@ -174,7 +174,13 @@ async function renderSite(dir, site, content) {
 
   await writeFile(join(dir, 'sitemap.xml'), sitemapXml(site, sitemap));
   await writeFile(join(dir, 'robots.txt'), robotsTxt(site));
-  const ownPolicies = TOOLS.filter((tool) => tool.requests).flatMap((tool) => site.languages.map((lang) => ({ path: localePath(site, lang, toolRoute(tool)), csp: assets.cspSelf })));
+  const ownPolicies = [
+    ...TOOLS.filter((tool) => tool.requests).flatMap((tool) => site.languages.map((lang) => ({ path: localePath(site, lang, toolRoute(tool)), csp: assets.cspSelf }))),
+    ...TOOLS.filter((tool) => tool.wasm).flatMap((tool) => site.languages.map((lang) => ({ path: localePath(site, lang, toolRoute(tool)), csp: assets.cspWasmPage }))),
+    // A worker follows the policy of its own response, not its page's (Brave and Safari checked): the one that compiles
+    // Tesseract gets 'wasm-unsafe-eval'. Its page has it too, for browsers not checked (Firefox; research log §12).
+    ...(TOOLS.some((tool) => tool.wasm) ? [{ path: WASM_WORKER, csp: assets.cspWasm }] : []),
+  ];
   await writeFile(join(dir, '_headers'), headersFile(assets.csp, ownPolicies));
   await writeFile(join(dir, '.nojekyll'), '');
 

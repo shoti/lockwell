@@ -66,6 +66,7 @@ export function toolPage(ctx, tool) {
     description,
     body,
     ...(tool.requests ? { connect: /** @type {const} */ ('self') } : {}),
+    ...(tool.wasm ? { wasm: true } : {}),
     jsonLd: [
       {
         '@context': 'https://schema.org',

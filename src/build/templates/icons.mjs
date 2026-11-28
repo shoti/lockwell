@@ -51,6 +51,9 @@ export const icons = {
   share: icon('<path d="M12 14.5V3.5M8 7.5l4-4 4 4"/><path d="M8 10.5H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/>'),
   shield: icon('<path d="M12 3 4.5 6v5.5c0 4.5 3 8 7.5 9.5 4.5-1.5 7.5-5 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/>'),
   marker: icon('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><rect x="7" y="9" width="10" height="5" rx="1" fill="currentColor"/>'),
+  // Image to text: lines of text inside a viewfinder's corners; the camera for "Take a photo".
+  scan: icon('<path d="M4 8V5.5a1.5 1.5 0 0 1 1.5-1.5H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9.5h8M8 12h8M8 14.5h5"/>'),
+  camera: icon('<path d="M4.5 7.5h3l1.5-2h6l1.5 2h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/>'),
   // PDF tools: a stack of pages, and the board's actions.
   pages: icon('<path d="M8.5 6.5V4.5a1 1 0 0 1 1-1h6l3.5 3.5V17a1 1 0 0 1-1 1h-2"/><path d="M5.5 7.5h6l3 3V20a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1Z"/><path d="M11.5 7.5v3h3"/>'),
   duplicate: icon('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-2a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2M14 11.5v5M11.5 14h5"/>'),

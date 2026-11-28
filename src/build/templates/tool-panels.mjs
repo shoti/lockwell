@@ -10,6 +10,7 @@
  */
 import { html } from '../html.mjs';
 import { absoluteUrl, localePath } from '../site.mjs';
+import { GE_BANKS } from '../../client/ocr-find.mjs';
 import { icons } from './icons.mjs';
 
 /** @typedef {import('./layout.mjs').Ctx} Ctx */
@@ -1842,6 +1843,146 @@ function pdfPanel(ctx) {
       <span hidden data-js="pdf-units"${ENCRYPT_UNITS.map((unit) => html` data-${unit}="${s(`units.${unit}`)}"`)}></span>`;
 }
 
+/** Languages the reader offers, the first chosen by default (Tesseract's names joined by "+"; see ocr-worker.js). */
+export const OCR_LANGUAGES = /** @type {const} */ ([['both', 'kat+eng'], ['ka', 'kat'], ['en', 'eng']]);
+/** What the reader can find (Kind in ocr-find.mjs) and say about it (Status). */
+export const OCR_KINDS = /** @type {const} */ (['iban', 'card', 'email', 'phone', 'url', 'date', 'amount', 'personal', 'company', 'digits', 'plate']);
+export const OCR_STATUSES = /** @type {const} */ (['verified', 'repaired', 'once', 'failed', 'format', 'ambiguous']);
+/** Ways to read the selected part again (tool-ocr.mjs readPart). */
+export const OCR_PART_MODES = /** @type {const} */ (['text', 'digits', 'latin']);
+/** Suggestions when much of a picture is uncertain (assess in ocr-layout.mjs). */
+export const OCR_HINTS = /** @type {const} */ (['rotate', 'straight', 'crop', 'part', 'small', 'faint', 'language']);
+/** What the message line can say (data-* in kebab case; see MESSAGES in tool-ocr.mjs). */
+export const OCR_MESSAGES = /** @type {const} */ (['unsupported', 'heic', 'damaged', 'blocked', 'noEngine', 'engineFailed', 'smaller', 'straightened', 'straightenedByHand']);
+
+/** @param {Ctx} ctx */
+function ocrPanel(ctx) {
+  const { t } = ctx;
+  /** @param {string} key */
+  const s = (key) => t(`tools.items.ocr.${key}`);
+  /** @param {string} name @param {SafeHtml} icon @param {string} label */
+  const action = (name, icon, label) =>
+    html`<button class="button button--ghost button--small" type="button" data-js="ocr-${name}">${icon}<span>${label}</span></button>`;
+  /** A button that shows only an icon; its name is read out and shown on hover. @param {string} name @param {SafeHtml} icon @param {string} label */
+  const iconAction = (name, icon, label) =>
+    html`<button class="button button--ghost button--small button--icon" type="button" aria-label="${label}" title="${label}" data-js="ocr-${name}">${icon}</button>`;
+  const [clipboardBefore, clipboardAfter] = s('clipboardNote').split('{link}');
+  return html`<div class="field">
+        <label class="field__label" for="ocr__file">${s('file')}</label>
+        ${filePicker(ctx, 'ocr__file', 'ocr-file', 'image/*,.heic,.heif')}
+        <div class="file ocr__camera">
+          <input class="file__input" type="file" id="ocr__camera" accept="image/*" capture="environment" aria-label="${s('takePhoto')}" data-js="ocr-camera">
+          <span class="button button--ghost button--small file__button" aria-hidden="true">${icons.camera}<span>${s('takePhoto')}</span></span>
+        </div>
+        <p class="facts__why">${s('pasteHint')}</p>
+        <div class="tool__actions">
+          <button class="button button--ghost button--small" type="button" data-js="ocr-example">${icons.eye}<span>${t('tools.example')}</span></button>
+        </div>
+        <p class="facts__why">${s('firstUse')}</p>
+        <template data-js="ocr-example-text">${[1, 2, 3, 4, 5, 6].map((n) => html`<p>${s(`exampleLine${n}`)}</p>`)}</template>
+      </div>
+      <p class="tool__message" role="status" data-js="ocr-message"${OCR_MESSAGES.map((key) => html` data-${attributeName(key)}="${s(`messages.${key}`)}"`)}></p>
+      <div class="ocr" data-js="ocr-work" hidden>
+        <div class="ocr__stage">
+          <div class="tool__actions" role="group" aria-label="${s('pictureGroup')}">
+            ${iconAction('rotate-left', icons.rotateLeft, s('rotateLeft'))}
+            ${iconAction('rotate-right', icons.rotateRight, s('rotateRight'))}
+            <button class="button button--ghost button--small" type="button" aria-pressed="false" data-js="ocr-crop">${icons.crop}<span>${s('crop')}</span></button>
+            ${action('uncrop', icons.trash, s('removeCrop'))}
+            <button class="button button--ghost button--small" type="button" aria-pressed="false" data-js="ocr-select">${icons.scan}<span>${s('selectPart')}</span></button>
+            ${action('unselect', icons.trash, s('removeSelection'))}
+          </div>
+          <div class="ocr__view" data-js="ocr-view">
+            <canvas class="ocr__canvas" tabindex="0" role="img" aria-label="${s('canvas')}" aria-describedby="ocr__help" data-js="ocr-canvas"></canvas>
+          </div>
+          <p class="facts__why" id="ocr__help">${s('help')}</p>
+          <div class="field ocr__angle">
+            <label class="field__label" for="ocr__angle">${s('angle.label')}</label>
+            <div class="ocr__angle-row">
+              <input class="ocr__range" type="range" id="ocr__angle" min="-45" max="45" step="0.5" value="0" aria-describedby="ocr__angle-help" data-js="ocr-angle">
+              <button class="button button--ghost button--small" type="button" data-js="ocr-angle-auto" disabled>${s('angle.reset')}</button>
+              <output class="ocr__angle-value" for="ocr__angle" data-js="ocr-angle-value" data-auto="${s('angle.auto')}" data-hand="${s('angle.hand')}"></output>
+            </div>
+            <p class="facts__why" id="ocr__angle-help">${s('angle.help')}</p>
+          </div>
+          <fieldset class="field">
+            <legend class="field__label">${s('language')}</legend>
+            ${OCR_LANGUAGES.map(([key, value], i) => radio('ocr-langs', `ocr__langs-${key}`, value, 'ocr-langs', s(`languages.${key}`), i === 0))}
+          </fieldset>
+          <div class="tool__actions">
+            <button class="button" type="button" data-js="ocr-read" disabled>${icons.scan}<span>${s('read')}</span></button>
+            <button class="button button--ghost button--small" type="button" data-js="ocr-cancel" disabled>${s('cancel')}</button>
+          </div>
+          <progress class="ocr__progress" max="1" value="0" aria-label="${s('progressLabel')}" data-js="ocr-progress"></progress>
+          <p class="tool__status" role="status" data-js="ocr-status" data-engine="${s('progress.engine')}" data-model="${s('progress.model')}" data-reading="${s('progress.reading')}" data-numbers="${s('progress.numbers')}" data-again="${s('progress.again')}" data-stale="${s('progress.stale')}" data-cancelled="${s('progress.cancelled')}" data-interrupted="${s('progress.interrupted')}"></p>
+          <fieldset class="field ocr__part">
+            <legend class="field__label">${s('part.title')}</legend>
+            <p class="facts__why" id="ocr__part-help">${s('part.help')}</p>
+            ${OCR_PART_MODES.map((key, i) => radio('ocr-part-mode', `ocr__mode-${key}`, key, 'ocr-part-mode', s(`part.modes.${key}`), i === 0))}
+            <div class="tool__actions">
+              <button class="button button--small" type="button" aria-describedby="ocr__part-help" data-js="ocr-part-read" disabled>${icons.scan}<span>${s('part.read')}</span></button>
+            </div>
+          </fieldset>
+          <div class="ocr__part-result" role="group" aria-labelledby="ocr__part-title" data-js="ocr-part-result" hidden>
+            <h3 class="file-report__title" id="ocr__part-title" data-js="ocr-part-title" data-template="${s('part.resultTitle')}"${OCR_PART_MODES.map((key) => html` data-${key}="${s(`part.short.${key}`)}"`)}></h3>
+            <p class="tool__status" role="status" data-js="ocr-part-status" data-done="${s('part.done')}" data-empty="${s('part.empty')}"></p>
+            <label class="visually-hidden" for="ocr__part-text">${s('part.textLabel')}</label>
+            <textarea class="input ocr__text ocr__text--part" id="ocr__part-text" rows="3" spellcheck="false" data-js="ocr-part-text"></textarea>
+            <p class="facts__why" data-js="ocr-part-found-none" hidden>${s('foundNone')}</p>
+            <ul class="ocr__found" aria-label="${s('part.foundTitle')}" data-js="ocr-part-found"></ul>
+            <div class="tool__actions">
+              <button class="button button--ghost button--small" type="button" data-js="ocr-part-copy">${icons.copy}<span>${s('part.copy')}</span></button>
+            </div>
+            <p class="tool__status" role="status" data-js="ocr-part-copy-status" data-done="${t('tools.copied')}" data-failed="${t('tools.copyFailed')}"></p>
+          </div>
+        </div>
+        <div class="ocr__result" tabindex="-1" role="group" aria-labelledby="ocr__result" data-js="ocr-result" hidden>
+          <h2 class="file-report__title" id="ocr__result">${s('resultTitle')}</h2>
+          <p class="visually-hidden" role="status" data-js="ocr-summary" data-template="${s('readySummary')}"></p>
+          <div class="tool__note" data-js="ocr-uncertain" hidden>
+            <p data-js="ocr-uncertain-text" data-uncertain="${s('uncertain')}" data-empty="${s('empty')}" data-tilted="${s('tilted')}" data-incomplete="${s('incomplete')}"></p>
+            <ul class="ocr__hints">
+              ${OCR_HINTS.map((key) => html`<li data-js="ocr-hint" data-key="${key}" hidden>${s(`hints.${key}`)}</li>`)}
+            </ul>
+          </div>
+          <h3 class="file-report__title">${s('foundTitle')}</h3>
+          <p class="facts__why" data-js="ocr-found-none" hidden>${s('foundNone')}</p>
+          <ul class="ocr__found" data-js="ocr-found"></ul>
+          <template data-js="ocr-found-template">
+            <li class="ocr__item" data-js="ocr-item">
+              <span class="ocr__kind" data-js="ocr-item-kind"${OCR_KINDS.map((key) => html` data-${key}="${s(`kinds.${key}`)}"`)}></span>
+              <span class="ocr__value" translate="no" data-js="ocr-item-value"></span>
+              <span class="visually-hidden" data-js="ocr-item-masked" data-template="${s('maskedLabel')}"></span>
+              <canvas class="ocr__crop" aria-hidden="true" data-js="ocr-item-crop"></canvas>
+              <span class="ocr__status" data-js="ocr-item-status"${OCR_STATUSES.map((key) => html` data-${key}="${s(`statuses.${key}`)}"`)}></span>
+              <span class="ocr__bank" data-js="ocr-item-bank" data-template="${s('bank')}"${GE_BANKS.map((code) => html` data-${code.toLowerCase()}="${s(`banks.${code}`)}"`)} hidden></span>
+              <span class="ocr__unsure-note" data-js="ocr-item-unsure" hidden>${s('itemUnsure')}</span>
+              <span class="tool__actions">
+                <button class="button button--ghost button--small" type="button" aria-pressed="false" data-js="ocr-item-reveal" hidden>${icons.eye}<span>${s('showNumber')}</span></button>
+                <button class="button button--ghost button--small" type="button" data-js="ocr-item-copy">${icons.copy}<span>${t('tools.copy')}</span></button>
+              </span>
+            </li>
+          </template>
+          <h3 class="file-report__title"><label for="ocr__text">${s('textTitle')}</label></h3>
+          <textarea class="input ocr__text" id="ocr__text" rows="12" spellcheck="false" aria-describedby="ocr__text-help" data-js="ocr-text"></textarea>
+          <p class="facts__why" id="ocr__text-help">${s('textHelp')}</p>
+          ${option('ocr__marks', 'ocr-marks', s('marks'), true)}
+          <div data-js="ocr-unsure" hidden>
+            <h3 class="file-report__title" id="ocr__unsure">${s('unsureTitle')}</h3>
+            <ul class="ocr__unsure" aria-labelledby="ocr__unsure" data-js="ocr-unsure-list"></ul>
+            <template data-js="ocr-unsure-template"><li><button class="button button--ghost button--small ocr__word" type="button" data-js="ocr-unsure-word"></button></li></template>
+          </div>
+          <div class="tool__actions">
+            <button class="button button--small" type="button" data-js="ocr-copy-all">${icons.copy}<span>${s('copyAll')}</span></button>
+            <a class="button button--ghost button--small" download="text.txt" data-js="ocr-download">${icons.download}<span>${s('download')}</span></a>
+            ${action('clear', icons.trash, s('clear'))}
+          </div>
+          <p class="tool__status" role="status" data-js="ocr-copy-status" data-done="${t('tools.copied')}" data-failed="${t('tools.copyFailed')}"></p>
+          <p class="facts__why">${clipboardBefore}<a href="${ctx.url('/tools/file-encryption/')}">${t('tools.items.encrypt.title')}</a>${clipboardAfter}</p>
+        </div>
+      </div>`;
+}
+
 export const INTROS = /** @type {Partial<Record<import('../tools.mjs').Tool['key'], (ctx: Ctx) => SafeHtml>>} */ ({ email: emailHowto });
 
 /** @type {Record<import('../tools.mjs').Tool['key'], (ctx: Ctx) => SafeHtml>} */
@@ -1853,6 +1994,7 @@ export const PANELS = {
   editor: editorPanel,
   document: documentPanel,
   pdf: pdfPanel,
+  ocr: ocrPanel,
   hidden: hiddenPanel,
   photo: photoPanel,
   video: videoPanel,
