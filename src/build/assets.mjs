@@ -77,6 +77,12 @@ export async function writeAssets(outDir, site) {
     headScript: HEAD_SCRIPT,
     csp: contentSecurityPolicy(),
     cspSelf: contentSecurityPolicy({ connect: "'self'" }),
+    // Image to text: its worker compiles the engine under the worker's own policy (Brave 158 and Safari 27.2 follow
+    // it). The page keeps 'wasm-unsafe-eval' too because Firefox could not be checked (2026-11-29, research log §12):
+    // a browser applying the page's policy to the worker would otherwise fail. Each may create only its own Trusted
+    // Types policy.
+    cspWasmPage: contentSecurityPolicy({ wasm: true, trustedTypes: ['lockwell-ocr-worker'] }),
+    cspWasm: contentSecurityPolicy({ wasm: true, trustedTypes: ['lockwell-ocr-scripts'] }),
     ogImages,
   };
 }
@@ -100,20 +106,22 @@ export function fontsIn(css) {
 /**
  * Copies client modules and adds the same ?v=<hash> to every relative import,
  * so a browser never combines a new main.mjs with an old cached module.
+ * Classic worker scripts (`.js`, today only ocr-worker.js) are copied as they are; they count towards the hash, and
+ * the module that starts one passes its own ?v= on to it.
  * @param {string} dir
  * @returns {Promise<string>}  The version hash.
  */
 async function writeClientModules(dir) {
-  const files = (await readdir(PATHS.client)).filter((name) => name.endsWith('.mjs')).sort();
+  const files = (await readdir(PATHS.client)).filter((name) => /\.m?js$/.test(name)).sort();
   const sources = await Promise.all(files.map((name) => readFile(join(PATHS.client, name), 'utf8')));
   const version = shortHash(sources.join('\n'));
-  await Promise.all(files.map((name, i) => writeFile(join(dir, name), versionImports(sources[i], version))));
+  await Promise.all(files.map((name, i) => writeFile(join(dir, name), name.endsWith('.mjs') ? versionImports(sources[i], version) : sources[i])));
   return version;
 }
 
 /**
- * Copies third-party code that is vendored unchanged (src/vendor/, today only PDF.js for the PDF tools' previews)
- * into a folder named with its version, `pdfjs-6.5.438`: the library loads some files by putting a name after a
+ * Copies third-party code that is vendored (src/vendor/: PDF.js for the PDF tools' previews, Tesseract for image to
+ * text) into a folder named with its version, `pdfjs-6.5.438`: the library loads some files by putting a name after a
  * folder URL, so a version in the folder, not a ?v= query, is what keeps a cached old copy from being used. The
  * files are copied byte for byte; `versionImports` never touches them.
  * @param {string} dir  dist/assets/vendor
@@ -145,15 +153,18 @@ export function versionImports(source, version) {
 }
 
 /**
- * @param {{ connect?: string }} [options]  connect: the connect-src sources; only the browser check page
- *   allows 'self', for its opt-in IP lookup (src/build/tools.mjs, `requests`).
+ * @param {{ connect?: string, wasm?: boolean, trustedTypes?: string[] }} [options]  connect: the connect-src sources; only
+ *   the browser check page allows 'self', for its opt-in IP lookup (src/build/tools.mjs, `requests`). wasm: allow
+ *   compiling WebAssembly ('wasm-unsafe-eval', which permits no eval of script text); only the image-to-text worker
+ *   (src/build/tools.mjs, `wasm`; owner's decision, docs/tools-plan/image-to-text.md §9). trustedTypes: the only
+ *   Trusted Types policy names that may be created, once each.
  * @returns {string}
  */
-export function contentSecurityPolicy({ connect = "'none'" } = {}) {
+export function contentSecurityPolicy({ connect = "'none'", wasm = false, trustedTypes = [] } = {}) {
   const scriptHash = createHash('sha256').update(HEAD_SCRIPT).digest('base64');
   return [
     "default-src 'self'",
-    `script-src 'self' 'sha256-${scriptHash}'`,
+    `script-src 'self'${wasm ? " 'wasm-unsafe-eval'" : ''} 'sha256-${scriptHash}'`,
     "style-src 'self'",
     "img-src 'self'",
     "font-src 'self'",
@@ -163,6 +174,7 @@ export function contentSecurityPolicy({ connect = "'none'" } = {}) {
     "form-action 'none'",
     // The client never builds HTML from strings; Chromium enforces that.
     "require-trusted-types-for 'script'",
+    ...(trustedTypes.length ? [`trusted-types ${trustedTypes.join(' ')}`] : []),
   ].join('; ');
 }
 

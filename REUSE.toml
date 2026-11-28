@@ -75,3 +75,19 @@ path = "src/vendor/pdfjs/cmaps/**"
 precedence = "override"
 SPDX-FileCopyrightText = "1990-2009 Adobe Systems Incorporated"
 SPDX-License-Identifier = "BSD-3-Clause"
+
+# Tesseract for image to text: tesseract.js-core and the kat and eng models of tessdata_fast, vendored by
+# scripts/update-tesseract.mjs (see NOTICE and VERSION there).
+[[annotations]]
+path = "src/vendor/tesseract/**"
+precedence = "override"
+SPDX-FileCopyrightText = ["Tesseract contributors", "Project Naptha and tesseract.js-core contributors"]
+SPDX-License-Identifier = "Apache-2.0"
+
+# The engine itself: Tesseract compiled to WebAssembly with the libraries in tesseract.js-core's .gitmodules (their
+# licences are in src/vendor/tesseract/licenses/).
+[[annotations]]
+path = ["src/vendor/tesseract/tesseract-core-simd-lstm.wasm.js", "src/vendor/tesseract/tesseract-core-lstm.wasm.js"]
+precedence = "override"
+SPDX-FileCopyrightText = ["Tesseract contributors", "Project Naptha and tesseract.js-core contributors", "2001-2020 Leptonica", "Independent JPEG Group", "1997 Eric S. Raymond (giflib)", "libpng contributors", "1988-1997 Sam Leffler and 1991-1997 Silicon Graphics, Inc. (libtiff)", "2010 Google Inc. (libwebp)", "1995 Jean-loup Gailly and Mark Adler (zlib)", "The Julia Project and FreeBSD/OpenBSD contributors (openlibm)"]
+SPDX-License-Identifier = "Apache-2.0 AND BSD-2-Clause AND IJG AND MIT AND libpng-2.0 AND libtiff AND BSD-3-Clause AND Zlib AND ISC"

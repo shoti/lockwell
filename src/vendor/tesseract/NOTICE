@@ -1,0 +1,19 @@
+Tesseract OCR engine and models, as served by Lockwell for its "Image to text" tool.
+
+tesseract-core-simd-lstm.wasm.js and tesseract-core-lstm.wasm.js: tesseract.js-core 6.1.2 (Apache-2.0, see LICENSE),
+https://github.com/naptha/tesseract.js-core, copied unchanged from the npm package. They are Tesseract compiled to
+WebAssembly together with the libraries below; their licences are in licenses/, taken from each project:
+  tesseract (Apache-2.0): https://raw.githubusercontent.com/Balearica/tesseract/main/LICENSE
+  leptonica (BSD-2-Clause): https://raw.githubusercontent.com/DanBloomberg/leptonica/master/leptonica-license.txt
+  libjpeg (IJG): https://raw.githubusercontent.com/LuaDist/libjpeg/master/README
+  giflib (MIT): https://raw.githubusercontent.com/mirrorer/giflib/master/COPYING
+  libpng (libpng-2.0): https://raw.githubusercontent.com/glennrp/libpng/libpng16/LICENSE
+  libtiff (libtiff): https://gitlab.com/libtiff/libtiff/-/raw/master/LICENSE.md
+  libwebp (BSD-3-Clause): https://raw.githubusercontent.com/webmproject/libwebp/main/COPYING
+  zlib (Zlib): https://raw.githubusercontent.com/madler/zlib/master/LICENSE
+  openlibm (MIT AND BSD-2-Clause AND ISC (see the file)): https://raw.githubusercontent.com/JuliaMath/openlibm/master/LICENSE.md
+This software is based in part on the work of the Independent JPEG Group (libjpeg, as its licence asks).
+
+models/: kat.traineddata and eng.traineddata from https://github.com/tesseract-ocr/tessdata_fast at commit
+87416418657359cb625c412a48b6e1d6d41c29bd (Apache-2.0, see LICENSE-tessdata). Changed by Lockwell: each file is cut into
+parts of 524288 bytes, written as base64 inside a script (scripts/update-tesseract.mjs); the bytes are unchanged.

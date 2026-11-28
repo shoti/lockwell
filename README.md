@@ -22,8 +22,9 @@ Website: [lockwell.org](https://lockwell.org/)
 - **Fast and accessible.** Static HTML that works without JavaScript, light and
   dark themes, WCAG 2.2 AA, printable.
 - **No dependencies in our own code.** Plain HTML, CSS and JavaScript, built by
-  a small Node script. One page, the PDF tools, uses a self-hosted copy of
-  Mozilla's PDF.js to draw page previews.
+  a small Node script. Two pages use self-hosted third-party code: the PDF
+  tools draw page previews with Mozilla's PDF.js, and image to text reads
+  pictures with the Tesseract OCR engine.
 
 ## Quick start
 

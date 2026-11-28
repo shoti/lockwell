@@ -12,9 +12,11 @@
  * button, which replaces the browser's own text (see .file in CSS).
  * @param {HTMLElement} root  The tool's panel.
  * @param {(file: File, all: File[]) => void} open  Gets the first file, and every file for tools that take several.
- * @param {{ paste?: boolean }} [options]  paste: also take a pasted file (in practice, a copied image or screenshot).
+ * @param {{ paste?: boolean, notIntoText?: boolean }} [options]  paste: also take a pasted file (in practice, a copied
+ *   image or screenshot). notIntoText: not a file pasted into or dropped on a textarea (a tool whose text the
+ *   visitor corrects would lose it).
  */
-export function receiveFiles(root, open, { paste = false } = {}) {
+export function receiveFiles(root, open, { paste = false, notIntoText = false } = {}) {
   const name = root.querySelector('[data-js="file-name"]');
   /** @param {File[]} files */
   const showName = (files) => {
@@ -38,17 +40,21 @@ export function receiveFiles(root, open, { paste = false } = {}) {
   root.addEventListener('drop', (event) => {
     event.preventDefault();
     root.classList.remove('is-dropping');
+    if (notIntoText && isTextBox(event.target)) return;
     const dropped = [...(event.dataTransfer?.files ?? [])];
     if (dropped.length) take(dropped);
   });
   if (!paste) return;
   document.addEventListener('paste', (event) => {
     const pasted = [...(event.clipboardData?.files ?? [])];
-    if (!pasted.length || hasWords(event.clipboardData)) return;
+    if (!pasted.length || hasWords(event.clipboardData) || (notIntoText && isTextBox(event.target))) return;
     event.preventDefault();
     take(pasted);
   });
 }
+
+/** Whether an event's target is a box of text (a textarea). @param {EventTarget | null} target */
+const isTextBox = (target) => /** @type {HTMLElement | null} */ (target)?.tagName === 'TEXTAREA';
 
 /**
  * Whether a paste carries words. Text copied from Word, Excel or Outlook comes with a picture of itself; then the

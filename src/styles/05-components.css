@@ -3496,4 +3496,192 @@
     padding-inline-start: var(--space-5);
     overflow-wrap: anywhere;
   }
+
+  /* Image to text: one column on a phone; from 64rem the picture on the left, the result on the right. Shown with
+     :not([hidden]) so the hidden attribute still hides them. */
+  .ocr:not([hidden]),
+  .ocr__stage,
+  .ocr__result:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    align-content: start;
+  }
+
+  .ocr:not([hidden]) {
+    gap: var(--space-6);
+  }
+
+  @media (min-width: 64rem) {
+    .ocr:not([hidden]) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+  }
+
+  /* "Take a photo" only where a touch screen can open the camera app: decided by CSS, so nothing appears later. */
+  .ocr__camera {
+    display: none;
+    margin-block-start: var(--space-2);
+  }
+
+  @media (any-pointer: coarse) {
+    .ocr__camera {
+      display: flex;
+    }
+  }
+
+  .ocr__view {
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-2);
+  }
+
+  .ocr__canvas {
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: auto;
+  }
+
+  .ocr__canvas:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  /* While cropping, a finger drags the outline instead of scrolling the page. */
+  .ocr__canvas.is-cropping {
+    cursor: crosshair;
+    touch-action: none;
+  }
+
+  .ocr__progress {
+    width: 100%;
+    height: 0.75rem;
+    accent-color: var(--color-accent);
+  }
+
+  .ocr__text {
+    min-height: 12rem;
+    padding-block: var(--space-3);
+    line-height: 1.6;
+    resize: vertical;
+    overflow-wrap: anywhere;
+  }
+
+  .ocr__hints {
+    margin: var(--space-2) 0 0;
+    padding-inline-start: var(--space-5);
+  }
+
+  .ocr__found {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ocr__item {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+  }
+
+  /* The label says it in words; the edge only supports it. */
+  .ocr__item[data-status="failed"] {
+    border-inline-start: 4px solid var(--color-essential);
+  }
+
+  .ocr__item[data-status="repaired"],
+  .ocr__item[data-status="once"] {
+    border-inline-start: 4px solid var(--color-warning);
+  }
+
+  .ocr__kind {
+    font-size: var(--step--1);
+    font-weight: 700;
+  }
+
+  .ocr__value {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  /* The value's place in the picture, for comparing at a glance. */
+  .ocr__crop:not([hidden]) {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: 2.75rem;
+    object-fit: contain;
+    object-position: left center;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+
+  .ocr__status,
+  .ocr__unsure-note {
+    color: var(--color-text-muted);
+    font-size: var(--step--1);
+  }
+
+  .ocr__unsure {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ocr__word {
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+  }
+
+  .ocr__item[data-status="ambiguous"] {
+    border-inline-start: 4px solid var(--color-warning);
+  }
+
+  .ocr__bank {
+    font-size: var(--step--1);
+  }
+
+  /* Straighten: the slider takes the room the button leaves; its value has a line of its own below them, so nothing
+     moves while its wording changes. */
+  .ocr__angle-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .ocr__range {
+    flex: 1 1 12rem;
+    min-width: 0;
+    min-height: 2.75rem;
+    accent-color: var(--color-accent);
+  }
+
+  .ocr__angle-value {
+    flex: 1 0 100%;
+    min-height: 1.6em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ocr__part-result:not([hidden]) {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius);
+  }
+
+  .ocr__text--part {
+    min-height: 5rem;
+  }
 }

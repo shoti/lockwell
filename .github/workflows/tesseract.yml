@@ -1,0 +1,86 @@
+# Monthly: is the vendored text-recognition engine (src/vendor/tesseract/, used only by the image to text page) still
+# the latest? Dependabot cannot see vendored files, so this job compares tesseract.js-core in
+# src/vendor/tesseract/VERSION with the latest release on npm, and the two models (kat and eng from
+# tesseract-ocr/tessdata_fast) with the files on that repository's default branch, by git blob hash. It opens one
+# issue per newer release and one per changed model.
+# To update: change PINNED (and TESSDATA) in scripts/update-tesseract.mjs, run it (see its header), then npm run check.
+name: Tesseract update check
+
+on:
+  schedule:
+    - cron: '41 7 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Compare with the latest engine and models
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module -e '
+            import { readFileSync, appendFileSync } from "node:fs";
+            const ours = /^tesseract\.js-core (\d+\.\d+\.\d+)$/m.exec(readFileSync("src/vendor/tesseract/VERSION", "utf8"))?.[1];
+            if (!ours) throw new Error("src/vendor/tesseract/VERSION has no \"tesseract.js-core x.y.z\" line: was it edited by hand?");
+            const response = await fetch("https://registry.npmjs.org/tesseract.js-core/latest");
+            if (!response.ok) throw new Error(`The npm registry answered ${response.status} for tesseract.js-core/latest`);
+            const latest = (await response.json()).version;
+            const parts = (v) => v.split(".").map(Number);
+            const [a, b] = [parts(ours), parts(latest)];
+            const newer = b[0] - a[0] || b[1] - a[1] || b[2] - a[2];
+            console.log(`Vendored tesseract.js-core ${ours}; latest release ${latest}.`);
+            // The models: the blob hashes scripts/update-tesseract.mjs pins, against the files on the default branch.
+            const script = readFileSync("scripts/update-tesseract.mjs", "utf8");
+            const changed = [];
+            for (const lang of ["kat", "eng"]) {
+              const pinned = new RegExp(`\\b${lang}: \x27([0-9a-f]{40})\x27`).exec(script)?.[1];
+              if (!pinned) throw new Error(`scripts/update-tesseract.mjs has no blob hash for ${lang}: was TESSDATA edited by hand?`);
+              const answer = await fetch(`https://api.github.com/repos/tesseract-ocr/tessdata_fast/contents/${lang}.traineddata`, {
+                headers: { accept: "application/vnd.github+json", ...(process.env.GH_TOKEN ? { authorization: `Bearer ${process.env.GH_TOKEN}` } : {}) },
+              });
+              if (!answer.ok) throw new Error(`GitHub answered ${answer.status} for tessdata_fast/${lang}.traineddata`);
+              const current = (await answer.json()).sha;
+              console.log(`${lang}.traineddata: pinned blob ${pinned}; default branch ${current}.`);
+              if (current !== pinned) changed.push(`${lang}:${current.slice(0, 7)}`);
+            }
+            appendFileSync(process.env.GITHUB_OUTPUT, `ours=${ours}\nlatest=${latest}\nnewer=${newer > 0}\nmodels=${changed.join(" ")}\n`);
+          '
+      - name: Open an issue (once per release or model change)
+        if: steps.compare.outputs.newer == 'true' || steps.compare.outputs.models != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OURS: ${{ steps.compare.outputs.ours }}
+          LATEST: ${{ steps.compare.outputs.latest }}
+          NEWER: ${{ steps.compare.outputs.newer }}
+          MODELS: ${{ steps.compare.outputs.models }}
+        run: |
+          open_once() {
+            if gh issue list --repo "$GITHUB_REPOSITORY" --state all --search "\"$1\" in:title" --json number --jq '.[0].number' | grep -q .; then
+              echo "An issue \"$1\" already exists."
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$1" --body "$2"
+            fi
+          }
+          steps="change PINNED (and TESSDATA: the tessdata_fast commit and each model's blob hash) in scripts/update-tesseract.mjs, run \`node scripts/update-tesseract.mjs\`, set TESSERACT_VERSION in src/client/ocr-engine.mjs and src/client/ocr-worker.js, review the diff and run \`npm run check\`. Re-run the sample set (docs/samples/ocr/tools/e2e.mjs) and read a picture in a real browser before merging."
+          if [ "$NEWER" = "true" ]; then
+            open_once "Update tesseract.js-core from $OURS to $LATEST" "The image to text page uses a vendored copy of tesseract.js-core $OURS (src/vendor/tesseract/VERSION). Release $LATEST is out: https://www.npmjs.com/package/tesseract.js-core?activeTab=versions
+
+          Read the release notes of tesseract.js and Tesseract for security fixes, then: $steps"
+          fi
+          for model in $MODELS; do
+            open_once "Tesseract model changed: ${model%%:*}.traineddata (blob ${model##*:})" "The ${model%%:*} model on tesseract-ocr/tessdata_fast's default branch is no longer the one this site vendors (blob ${model##*:}…): https://github.com/tesseract-ocr/tessdata_fast/commits
+
+          See what changed, then: $steps"
+          done

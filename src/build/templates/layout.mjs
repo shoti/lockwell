@@ -18,6 +18,9 @@ import { icons, logo } from './icons.mjs';
  * @property {string} headScript  Tiny inline script that runs before first paint (see assets.mjs).
  * @property {string} csp  Content-Security-Policy value.
  * @property {string} cspSelf  The same, but letting the page connect to its own host (see PageContent.connect).
+ * @property {string} cspWasmPage  The same as `csp`, allowing 'wasm-unsafe-eval' and naming the one Trusted Types
+ *   policy of a page whose worker runs WebAssembly (see PageContent.wasm).
+ * @property {string} cspWasm  The policy of that worker: letting it compile WebAssembly (served in _headers only).
  * @property {Record<string, string | null>} ogImages  Social preview image path per language.
  */
 
@@ -45,6 +48,7 @@ import { icons, logo } from './icons.mjs';
  * @property {'website' | 'article'} [ogType]
  * @property {string} [lastmod]
  * @property {'self'} [connect]  The page may connect to its own host (only the browser check's opt-in IP lookup).
+ * @property {boolean} [wasm]  The page may compile WebAssembly (only image to text, whose worker runs Tesseract).
  */
 
 /**
@@ -73,7 +77,7 @@ export function layout(ctx, page) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="${raw(page.connect === 'self' ? assets.cspSelf : assets.csp)}">
+<meta http-equiv="Content-Security-Policy" content="${raw(page.connect === 'self' ? assets.cspSelf : page.wasm ? assets.cspWasmPage : assets.csp)}">
 <meta name="referrer" content="no-referrer">
 <title>${page.title}</title>
 <meta name="description" content="${page.description}">
